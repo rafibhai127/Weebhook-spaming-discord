@@ -1,8 +1,0 @@
-pkg update -y && pkg upgrade -y
-pkg install nodejs-lts -y
-
-mkdir -p ~/WebhookDashboard
-cd ~/WebhookDashboard
-
-npm init -y
-npm install chalk@4
