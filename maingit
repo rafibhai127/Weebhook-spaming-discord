@@ -1,0 +1,140 @@
+const readline = require("readline");
+const chalk = require("chalk");
+
+const rl = readline.createInterface({
+  input: process.stdin,
+  output: process.stdout
+});
+
+const ask = q => new Promise(resolve =>
+  rl.question(q, resolve)
+);
+
+const sleep = ms =>
+  new Promise(resolve => setTimeout(resolve, ms));
+
+let webhook = "";
+let history = [];
+
+function banner() {
+  console.clear();
+  console.log(chalk.cyan.bold(`
+╔══════════════════════════════════╗
+║           -/ꜱᴜᴩʀᴇᴍᴇ🎭             ║
+╚══════════════════════════════════╝
+`));
+}
+
+async function sendMessage(content, embed = false) {
+  if (!webhook) {
+    console.log(chalk.red("Set your webhook first!"));
+    return;
+  }
+
+  const payload = embed
+    ? { embeds: [{ title: "Webhook Test", description: content, color: 5793266 }] }
+    : { content, allowed_mentions: { parse: [] } };
+
+  try {
+    const res = await fetch(webhook, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+
+    if (res.status === 204) {
+      console.log(chalk.green("Message sent successfully!"));
+      history.push({ message: content, time: new Date().toLocaleString() });
+    } else {
+      console.log(chalk.red(`Failed: HTTP ${res.status}`));
+    }
+  } catch (e) {
+    console.log(chalk.red("Error: " + e.message));
+  }
+}
+
+async function setWebhook() {
+  const url = await ask("Webhook URL: ");
+
+  if (!url.startsWith("https://discord.com/api/webhooks/")) {
+    console.log(chalk.red("Invalid webhook URL."));
+    return;
+  }
+
+  webhook = url;
+  console.log(chalk.green("Webhook saved for this session."));
+}
+
+async function menu() {
+  while (true) {
+    banner();
+
+    console.log(chalk.white(`
+ [1] Set Webhook
+ [2] Send Test Message
+ [3] Send Embed
+ [4] Message History
+ [5] Dashboard Status
+ [6] Exit
+
+`));
+
+    const choice = await ask("Select option: ");
+
+    switch (choice.trim()) {
+      case "1":
+        await setWebhook();
+        break;
+
+      case "2": {
+        const msg = await ask("Enter message: ");
+        if (!msg.trim()) break;
+
+        const count = Number(await ask("Number of messages (1-5): "));
+        if (!Number.isInteger(count) || count < 1 || count > 1000000) {
+          console.log(chalk.red("Invalid count."));
+          break;
+        }
+
+        for (let i = 0; i < count; i++) {
+          await sendMessage(msg);
+          if (i < count - 1) await sleep(100);
+        }
+        break;
+      }
+
+      case "3": {
+        const msg = await ask("Embed description: ");
+        if (msg.trim()) await sendMessage(msg, true);
+        break;
+      }
+
+      case "4":
+        console.log("\nMESSAGE HISTORY\n");
+        history.forEach((item, i) => {
+          console.log(`${i + 1}. ${item.message}`);
+          console.log(`   ${item.time}\n`);
+        });
+        if (!history.length) console.log("No messages yet.");
+        break;
+
+      case "5":
+        console.log("\nDashboard Status");
+        console.log("Webhook:", webhook ? "Configured" : "Not configured");
+        console.log("Messages sent:", history.length);
+        break;
+
+      case "6":
+        console.log("Dashboard closed.");
+        rl.close();
+        return;
+
+      default:
+        console.log(chalk.red("Invalid option."));
+    }
+
+    await ask("\nPress Enter to continue...");
+  }
+}
+
+menu();
